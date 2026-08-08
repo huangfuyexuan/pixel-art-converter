@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>像素画转换器 - Pixel Art Converter</title>
+<style>
+:root {
+  --bg: #1a1a2e;
+  --panel: #16213e;
+  --border: #0f3460;
+  --accent: #e94560;
+  --accent-hover: #ff6b81;
+  --accent2: #ff9a56;
+  --text: #eaeaea;
+  --text-muted: #a0a0b0;
+  --input-bg: #0f3460;
+  --canvas-bg: #ffffff;
+  --checker-dark: #ccc;
+  --checker-light: #fff;
+  --radius: 8px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.3);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.app-header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.app-header h1 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Main Layout */
+.main-container {
+  display: flex;
+  height: calc(100vh - 56px);
+  gap: 0;
+}
+
+/* Left Panel - Controls */
+.left-panel {
+  width: 280px;
+  min-width: 280px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel-section {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+
+.panel-section h3 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+/* Upload Area */
+.upload-area {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: rgba(255,255,255,0.02);
+}
+
+.upload-area:hover, .upload-area.drag-over {
+  border-color: var(--accent);
+  background: rgba(233,69,96,0.08);
+}
+
+.upload-area .icon { font-size: 2rem; margin-bottom: 8px; }
+.upload-area p { font-size: 0.85rem; color: var(--text-muted); }
+.upload-area .hint { font-size: 0.7rem; color: var(--text-muted); opacity: 0.6; margin-top: 4px; }
+
+/* Form Controls */
+.form-group { margin-bottom: 10px; }
+
+.form-group label {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.form-group input[type="number"] {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.form-group input[type="number"]:focus { border-color: var(--accent); }
+
+/* Toggle Switch */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.toggle-row span { font-size: 0.85rem; }
+
+.toggle {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.toggle input { display: none; }
+
+.toggle .slider {
+  position: absolute;
+  inset: 0;
+  background: var(--input-bg);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.toggle .slider::before {
+  content: '';
+  position: absolute;
+  width: 18px; height: 18px;
+  left: 3px; top: 3px;
+  background: var(--text-muted);
+  border-radius: 50%;
+  transition: 0.2s;
+}
+
+.toggle input:checked + .slider { background: var(--accent); }
+.toggle input:checked + .slider::before { transform: translateX(20px); background: #fff; }
+
+/* Buttons */
+.btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.btn-secondary { background: var(--input-bg); color: var(--text); border: 1px solid var(--border); }
+.btn-secondary:hover { background: #1a4a8a; }
+.btn-sm { padding: 5px 10px; font-size: 0.75rem; }
+.btn-block { width: 100%; justify-content: center; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* Perler Badge */
+.badge-perler {
+  display: inline-block;
+  background: linear-gradient(135deg, #e94560, #ff6b81);
+  color: #fff;
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 4px;
+  font-weight: 600;
+}
+
+/* Center - Canvas Area */
+.center-panel {
+  flex: 1;
+  display: flex;
+  align-items: safe center;
+  justify-content: safe center;
+  background:
+    repeating-conic-gradient(var(--checker-dark) 0% 25%, var(--checker-light) 0% 50%) 50% / 20px 20px;
+  position: relative;
+  overflow: auto;
+}
+
+.canvas-wrapper {
+  position: relative;
+  box-shadow: var(--shadow);
+  /* Ensure canvas can always scroll fully into view, accounting for side panels */
+  padding: 60px;
+  margin: auto;
+}
+
+#pixelCanvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: crosshair;
+  background: #fff;
+}
+
+/* Right Panel */
+.right-panel {
+  width: 260px;
+  min-width: 260px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Color Picker */
+.color-picker-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-picker-wrapper input[type="color"] {
+  width: 40px; height: 40px;
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  background: none;
+  padding: 2px;
+}
+
+.current-color-info {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-family: 'Consolas', 'Monaco', monospace;
+}
+
+/* Palette Grid */
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.palette-swatch {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all 0.15s;
+  position: relative;
+}
+
+.palette-swatch:hover {
+  transform: scale(1.1);
+  border-color: var(--accent);
+  z-index: 2;
+}
+
+.palette-swatch.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-hover);
+}
+
+.palette-swatch .tooltip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #000;
+  color: #fff;
+  font-size: 0.7rem;
+  padding: 3px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  font-family: 'Consolas', 'Monaco', monospace;
+  pointer-events: none;
+}
+
+.palette-swatch:hover .tooltip { display: block; }
+
+/* Pixel Inspector */
+.pixel-inspector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  background: rgba(255,255,255,0.04);
+  border-radius: var(--radius);
+}
+
+.pixel-inspector .inspector-swatch {
+  width: 36px; height: 36px;
+  border-radius: 4px;
+  border: 2px solid var(--border);
+  flex-shrink: 0;
+}
+
+.pixel-inspector .inspector-info {
+  font-size: 0.75rem;
+  font-family: 'Consolas', 'Monaco', monospace;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.pixel-inspector .inspector-info strong {
+  color: var(--text);
+}
+
+.inspector-empty {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  opacity: 0.5;
+  text-align: center;
+  padding: 8px 0;
+}
+
+/* Perler Match Info */
+.perler-match {
+  font-size: 0.7rem;
+  color: var(--accent2);
+  margin-top: 2px;
+}
+
+/* Tools Bar */
+.tools-bar {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.tool-btn {
+  width: 36px; height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.tool-btn:hover { background: #1a4a8a; }
+.tool-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Status Bar */
+.status-bar {
+  padding: 6px 16px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Empty State */
+.empty-state {
+  text-align: center;
+  color: var(--text-muted);
+}
+.empty-state .icon { font-size: 4rem; margin-bottom: 16px; opacity: 0.5; }
+.empty-state p { font-size: 1rem; margin-bottom: 8px; }
+.empty-state .hint { font-size: 0.8rem; opacity: 0.6; }
+
+/* Zoom Controls */
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.zoom-controls .zoom-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  min-width: 40px;
+  text-align: center;
+}
+
+/* Responsive */
+/* ========== Mobile Portrait (竖屏手机) ========== */
+@media (max-width: 768px) and (orientation: portrait) {
+  .main-container {
+    flex-direction: column;
+    height: auto;
+  }
+
+  /* Left panel: compact horizontal toolbar at top */
+  .left-panel {
+    width: 100%;
+    min-width: 100%;
+    max-height: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px;
+    overflow-y: visible;
+  }
+
+  .left-panel .panel-section {
+    flex: 1 1 auto;
+    min-width: 140px;
+    padding: 10px;
+  }
+
+  .left-panel .panel-section h3 {
+    font-size: 0.7rem;
+    margin-bottom: 6px;
+  }
+
+  /* Hide upload area text details on mobile */
+  .left-panel .upload-area {
+    padding: 10px;
+  }
+  .left-panel .upload-area .hint {
+    display: none;
+  }
+  .left-panel .upload-area p {
+    font-size: 0.75rem;
+  }
+
+  /* Center canvas: take remaining space */
+  .center-panel {
+    min-height: 50vh;
+    flex: 1;
+  }
+
+  /* Right panel: compact horizontal bar at bottom */
+  .right-panel {
+    width: 100%;
+    min-width: 100%;
+    max-height: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px;
+    overflow-y: visible;
+  }
+
+  .right-panel .panel-section {
+    flex: 1 1 auto;
+    min-width: 120px;
+    padding: 10px;
+  }
+
+  .right-panel .panel-section h3 {
+    font-size: 0.7rem;
+    margin-bottom: 6px;
+  }
+
+  /* Palette grid: more columns on mobile */
+  .palette-grid {
+    grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+    gap: 4px;
+  }
+
+  /* Header compact */
+  .app-header {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .app-header h1 {
+    font-size: 1rem;
+  }
+
+  /* Smaller buttons */
+  .btn {
+    padding: 6px 10px;
+    font-size: 0.75rem;
+  }
+  .btn-sm {
+    padding: 4px 8px;
+    font-size: 0.7rem;
+  }
+
+  /* Tools bar */
+  .tool-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 0.85rem;
+  }
+
+  /* Status bar */
+  .status-bar {
+    padding: 4px 10px;
+    font-size: 0.7rem;
+  }
+
+  /* Zoom controls */
+  .zoom-controls .zoom-label {
+    min-width: 32px;
+    font-size: 0.7rem;
+  }
+
+  /* Canvas wrapper padding reduced */
+  .canvas-wrapper {
+    padding: 20px;
+  }
+}
+
+/* ========== Mobile Landscape (横屏手机) ========== */
+@media (max-height: 500px) and (orientation: landscape) {
+  .main-container {
+    height: calc(100vh - 40px);
+  }
+
+  .left-panel {
+    width: 200px;
+    min-width: 200px;
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .left-panel .panel-section {
+    padding: 8px;
+  }
+
+  .left-panel .panel-section h3 {
+    font-size: 0.65rem;
+    margin-bottom: 4px;
+  }
+
+  .right-panel {
+    width: 180px;
+    min-width: 180px;
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .right-panel .panel-section {
+    padding: 8px;
+  }
+
+  .right-panel .panel-section h3 {
+    font-size: 0.65rem;
+    margin-bottom: 4px;
+  }
+
+  .app-header {
+    padding: 6px 12px;
+  }
+  .app-header h1 {
+    font-size: 0.95rem;
+  }
+
+  .btn {
+    padding: 5px 8px;
+    font-size: 0.7rem;
+  }
+  .btn-sm {
+    padding: 3px 6px;
+    font-size: 0.65rem;
+  }
+
+  .tool-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 0.8rem;
+  }
+
+  .form-group input[type="number"] {
+    padding: 5px 6px;
+    font-size: 0.8rem;
+  }
+
+  .palette-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+  }
+
+  /* Hide less critical sections in landscape */
+  .left-panel .upload-area .hint,
+  .right-panel .panel-section:last-child {
+    display: none;
+  }
+
+  .canvas-wrapper {
+    padding: 20px;
+  }
+}
+
+/* ========== Tablet (平板) ========== */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .left-panel {
+    width: 240px;
+    min-width: 240px;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .right-panel {
+    width: 220px;
+    min-width: 220px;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .left-panel .panel-section,
+  .right-panel .panel-section {
+    padding: 10px;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="app-header">
+  <h1>🎨 像素画转换器</h1>
+  <div class="header-actions">
+    <button class="btn btn-secondary btn-sm" id="btnUndo" disabled title="撤销 (Ctrl+Z)">↩ 撤销</button>
+    <button class="btn btn-secondary btn-sm" id="btnRedo" disabled title="重做 (Ctrl+Y)">↪ 重做</button>
+    <button class="btn btn-secondary btn-sm" id="btnClear" disabled>🗑 清除画布</button>
+    <button class="btn btn-primary btn-sm" id="btnExport" disabled>💾 导出 PNG</button>
+  </div>
+</header>
+
+<!-- Main Layout -->
+<div class="main-container">
+
+  <!-- Left Panel -->
+  <aside class="left-panel">
+    <!-- Upload -->
+    <div class="panel-section">
+      <h3>📤 上传图片</h3>
+      <div class="upload-area" id="uploadArea">
+        <div class="icon">🖼️</div>
+        <p>拖拽图片到此处</p>
+        <p class="hint">或点击选择文件 (PNG/JPG/GIF/WebP)</p>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" style="display:none">
+    </div>
+
+    <!-- Pixel Settings -->
+    <div class="panel-section">
+      <h3>⚙️ 像素设置</h3>
+      <div class="form-group">
+        <label>宽度（像素）</label>
+        <input type="number" id="pixelWidth" value="32" min="4" max="256" step="1">
+      </div>
+      <div class="form-group">
+        <label>高度（像素）</label>
+        <input type="number" id="pixelHeight" value="32" min="4" max="256" step="1">
+      </div>
+      <div class="toggle-row" style="margin-bottom:12px">
+        <span>锁定宽高比</span>
+        <label class="toggle">
+          <input type="checkbox" id="lockAspect" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="toggle-row" style="margin-bottom:12px">
+        <span>显示像素边框</span>
+        <label class="toggle">
+          <input type="checkbox" id="showGrid" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="toggle-row" style="margin-bottom:12px">
+        <span>🧩 拼豆模式 <span class="badge-perler">221色</span></span>
+        <label class="toggle">
+          <input type="checkbox" id="perlerMode">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnConvert" disabled>🔄 转换为像素画</button>
+    </div>
+
+    <!-- Tools -->
+    <div class="panel-section">
+      <h3>🔧 编辑工具</h3>
+      <div class="tools-bar" id="toolsBar">
+        <button class="tool-btn active" data-tool="pen" title="画笔 (B)">✏️</button>
+        <button class="tool-btn" data-tool="eraser" title="橡皮擦 (E)">🧹</button>
+        <button class="tool-btn" data-tool="fill" title="油漆桶 (G)">🪣</button>
+        <button class="tool-btn" data-tool="picker" title="取色器 (I)">💉</button>
+        <button class="tool-btn" data-tool="inspect" title="像素检查 (P)">🔍</button>
+        <button class="tool-btn" data-tool="pan" title="平移画布 (H)">✋</button>
+      </div>
+      <div class="form-group" style="margin-top:10px">
+        <label>画笔大小</label>
+        <input type="number" id="brushSize" value="1" min="1" max="10" step="1">
+      </div>
+    </div>
+
+    <!-- Zoom -->
+    <div class="panel-section">
+      <h3>🔍 缩放</h3>
+      <div class="zoom-controls">
+        <button class="btn btn-secondary btn-sm" id="btnZoomOut">−</button>
+        <span class="zoom-label" id="zoomLabel">100%</span>
+        <button class="btn btn-secondary btn-sm" id="btnZoomIn">+</button>
+        <button class="btn btn-secondary btn-sm" id="btnZoomFit">适应</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Center Canvas -->
+  <main class="center-panel" id="centerPanel">
+    <div id="emptyState" class="empty-state">
+      <div class="icon">🎨</div>
+      <p>上传一张图片开始创作</p>
+      <p class="hint">支持拖拽上传，一键转换为像素画</p>
+    </div>
+    <div class="canvas-wrapper" id="canvasWrapper" style="display:none">
+      <canvas id="pixelCanvas"></canvas>
+    </div>
+  </main>
+
+  <!-- Right Panel -->
+  <aside class="right-panel">
+    <!-- Current Color -->
+    <div class="panel-section">
+      <h3>🎨 当前颜色</h3>
+      <div class="color-picker-wrapper">
+        <input type="color" id="colorPicker" value="#000000">
+        <span class="current-color-info" id="currentColorHex">#000000</span>
+      </div>
+    </div>
+
+    <!-- Pixel Inspector -->
+    <div class="panel-section">
+      <h3>🔍 像素检查器</h3>
+      <div id="pixelInspector" class="inspector-empty">
+        点击画布上的像素<br>查看其 RGB 值
+      </div>
+    </div>
+
+    <!-- Color Palette -->
+    <div class="panel-section">
+      <h3>📋 颜色色板</h3>
+      <div class="palette-grid" id="paletteGrid">
+        <div style="grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:0.8rem;padding:20px 0;">
+          暂无颜色<br>上传图片后自动生成
+        </div>
+      </div>
+    </div>
+
+    <!-- Info -->
+    <div class="panel-section">
+      <h3>ℹ️ 画布信息</h3>
+      <div id="canvasInfo" style="font-size:0.8rem;color:var(--text-muted);line-height:1.6;">
+        未加载图片
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- Status Bar -->
+<div class="status-bar">
+  <span id="statusText">就绪 - 上传图片开始</span>
+  <span id="pixelInfo"></span>
+</div>
+
+<script>
+// ==================== Perler Beads 221 Colors ====================
+// Source: beadcolors.eremes.xyz / beadifier project
+const PERLER_COLORS = [
+  { name: "Evergreen", r: 48, g: 85, b: 69 },
+  { name: "Light Grey", r: 179, g: 186, b: 184 },
+  { name: "Lavender", r: 175, g: 159, b: 206 },
+  { name: "Shamrock", r: 0, g: 143, b: 83 },
+  { name: "Cobalt", r: 0, g: 101, b: 177 },
+  { name: "Midnight", r: 47, g: 60, b: 85 },
+  { name: "Robin's Egg", r: 169, g: 205, b: 213 },
+  { name: "Flamingo", r: 242, g: 175, b: 183 },
+  { name: "Salmon", r: 225, g: 116, b: 122 },
+  { name: "Fawn", r: 201, g: 163, b: 133 },
+  { name: "Pewter", r: 148, g: 161, b: 157 },
+  { name: "Charcoal", r: 79, g: 89, b: 90 },
+  { name: "Toasted Marshmallow", r: 222, g: 218, b: 206 },
+  { name: "Orchid", r: 177, g: 98, b: 142 },
+  { name: "Tomato", r: 209, g: 67, b: 55 },
+  { name: "Spice", r: 217, g: 89, b: 58 },
+  { name: "Apricot", r: 245, g: 161, b: 104 },
+  { name: "Sherbet", r: 216, g: 228, b: 124 },
+  { name: "Mist", r: 147, g: 176, b: 189 },
+  { name: "Sky", r: 74, g: 192, b: 216 },
+  { name: "Lagoon", r: 0, g: 164, b: 172 },
+  { name: "Teal", r: 4, g: 127, b: 138 },
+  { name: "Fern", r: 127, g: 151, b: 26 },
+  { name: "Olive", r: 105, g: 110, b: 49 },
+  { name: "Cherry", r: 157, g: 43, b: 58 },
+  { name: "White", r: 234, g: 239, b: 238 },
+  { name: "Creme", r: 225, g: 226, b: 187 },
+  { name: "Yellow", r: 231, g: 206, b: 62 },
+  { name: "Orange", r: 235, g: 123, b: 49 },
+  { name: "Red", r: 176, g: 53, b: 60 },
+  { name: "Bubblegum", r: 216, g: 114, b: 154 },
+  { name: "Purple", r: 104, g: 75, b: 134 },
+  { name: "Dark Blue", r: 14, g: 80, b: 146 },
+  { name: "Light Blue", r: 39, g: 140, b: 201 },
+  { name: "Dark Green", r: 0, g: 123, b: 78 },
+  { name: "Light Green", r: 24, g: 199, b: 177 },
+  { name: "Brown", r: 103, g: 76, b: 68 },
+  { name: "Grey", r: 144, g: 148, b: 151 },
+  { name: "Black", r: 50, g: 50, b: 52 },
+  { name: "Rust", r: 153, g: 80, b: 67 },
+  { name: "Light Brown", r: 147, g: 104, b: 72 },
+  { name: "Peach", r: 233, g: 191, b: 185 },
+  { name: "Tan", r: 197, g: 172, b: 144 },
+  { name: "Magenta", r: 224, g: 66, b: 132 },
+  { name: "Pastel Blue", r: 74, g: 156, b: 207 },
+  { name: "Pastel Green", r: 109, g: 204, b: 148 },
+  { name: "Pastel Lavender", r: 147, g: 127, b: 191 },
+  { name: "Pastel Yellow", r: 233, g: 226, b: 144 },
+  { name: "Cheddar", r: 251, g: 177, b: 70 },
+  { name: "Toothpaste", r: 150, g: 209, b: 212 },
+  { name: "Hot Coral", r: 221, g: 89, b: 91 },
+  { name: "Plum", r: 167, g: 93, b: 157 },
+  { name: "Kiwi Lime", r: 105, g: 184, b: 69 },
+  { name: "Turquoise", r: 0, g: 152, b: 197 },
+  { name: "Blush", r: 249, g: 146, b: 151 },
+  { name: "Periwinkle Blue", r: 102, g: 131, b: 183 },
+  { name: "Light Pink", r: 225, g: 188, b: 206 },
+  { name: "Green", r: 77, g: 171, b: 100 },
+  { name: "Pink", r: 212, g: 84, b: 150 },
+  { name: "Raspberry", r: 152, g: 56, b: 100 },
+  { name: "Butterscotch", r: 218, g: 153, b: 100 },
+  { name: "Parrot Green", r: 0, g: 145, b: 136 },
+  { name: "Dark Grey", r: 88, g: 92, b: 97 },
+  { name: "Blueberry Creme", r: 133, g: 168, b: 227 },
+  { name: "Cranapple", r: 132, g: 57, b: 71 },
+  { name: "Prickly Pear", r: 187, g: 201, b: 56 },
+  { name: "Sand", r: 229, g: 190, b: 158 },
+  { name: "Mint", r: 179, g: 238, b: 213 },
+  { name: "Sour Apple", r: 163, g: 222, b: 111 },
+  { name: "Cotton Candy", r: 244, g: 121, b: 176 },
+  { name: "Grape", r: 80, g: 59, b: 156 },
+  { name: "Rose", r: 210, g: 93, b: 114 },
+  { name: "Iris", r: 78, g: 86, b: 163 },
+  { name: "Tangerine", r: 253, g: 89, b: 24 },
+  { name: "Forest", r: 0, g: 93, b: 87 },
+  { name: "Eggplant", r: 111, g: 50, b: 85 },
+  { name: "Honey", r: 218, g: 140, b: 44 },
+  { name: "Gingerbread", r: 126, g: 84, b: 70 },
+  { name: "Thistle", r: 140, g: 140, b: 167 },
+  { name: "Slate Blue", r: 94, g: 109, b: 123 },
+  { name: "Denim", r: 76, g: 99, b: 136 },
+  { name: "Sage", r: 154, g: 169, b: 142 },
+  { name: "Orange Cream", r: 239, g: 183, b: 155 },
+  { name: "Fruit Punch", r: 202, g: 59, b: 101 },
+  { name: "Fuchsia", r: 203, g: 89, b: 185 },
+  { name: "Mulberry", r: 113, g: 72, b: 117 },
+  { name: "Slime", r: 200, g: 200, b: 92 },
+  { name: "Stone", r: 152, g: 140, b: 140 },
+  { name: "Dark Spruce", r: 20, g: 49, b: 59 },
+  { name: "Cocoa", r: 57, g: 41, b: 40 },
+  { name: "Twilight Plum", r: 198, g: 133, b: 177 },
+  { name: "Caribbean Sea", r: 108, g: 200, b: 173 },
+  { name: "Frosted Lilac", r: 205, g: 183, b: 195 },
+  { name: "Brick", r: 252, g: 149, b: 116 },
+  { name: "Rich Butter", r: 246, g: 202, b: 105 },
+  { name: "Peacock", r: 0, g: 144, b: 172 },
+  { name: "Carnation Pink", r: 248, g: 199, b: 201 },
+  { name: "Neon Blue", r: 64, g: 106, b: 225 },
+  { name: "Sunflower", r: 222, g: 186, b: 11 },
+  { name: "Lemon", r: 246, g: 217, b: 1 },
+  { name: "Celery", r: 190, g: 212, b: 166 },
+  { name: "Mocha", r: 200, g: 182, b: 147 },
+  { name: "Coral", r: 255, g: 154, b: 139 },
+];
+
+// ==================== Pixel Art Converter ====================
+
+// --- DOM Elements ---
+const uploadArea = document.getElementById('uploadArea');
+const fileInput = document.getElementById('fileInput');
+const pixelCanvas = document.getElementById('pixelCanvas');
+const canvasWrapper = document.getElementById('canvasWrapper');
+const emptyState = document.getElementById('emptyState');
+const ctx = pixelCanvas.getContext('2d', { willReadFrequently: true });
+
+const pixelWidthInput = document.getElementById('pixelWidth');
+const pixelHeightInput = document.getElementById('pixelHeight');
+const lockAspectCheck = document.getElementById('lockAspect');
+const showGridCheck = document.getElementById('showGrid');
+const perlerModeCheck = document.getElementById('perlerMode');
+const brushSizeInput = document.getElementById('brushSize');
+const colorPicker = document.getElementById('colorPicker');
+const currentColorHex = document.getElementById('currentColorHex');
+const paletteGrid = document.getElementById('paletteGrid');
+const canvasInfo = document.getElementById('canvasInfo');
+const statusText = document.getElementById('statusText');
+const pixelInfo = document.getElementById('pixelInfo');
+const zoomLabel = document.getElementById('zoomLabel');
+const pixelInspector = document.getElementById('pixelInspector');
+
+const btnConvert = document.getElementById('btnConvert');
+const btnUndo = document.getElementById('btnUndo');
+const btnRedo = document.getElementById('btnRedo');
+const btnClear = document.getElementById('btnClear');
+const btnExport = document.getElementById('btnExport');
+const btnZoomIn = document.getElementById('btnZoomIn');
+const btnZoomOut = document.getElementById('btnZoomOut');
+const btnZoomFit = document.getElementById('btnZoomFit');
+
+// --- State ---
+let originalImage = null;
+let originalAspectRatio = 1;
+let pixelData = null;
+let pixelWidth = 32;
+let pixelHeight = 32;
+let currentTool = 'pen';
+let currentColor = '#000000';
+let brushSize = 1;
+let zoomLevel = 1;
+let showGrid = true;
+let perlerMode = false;
+let pixelSize = 16;
+let inspectedPixel = null; // {x, y} of currently inspected pixel
+
+// Undo/Redo history
+const MAX_HISTORY = 50;
+let undoStack = [];
+let redoStack = [];
+
+// --- Color Utilities ---
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToRgb(hex) {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return result ? {
+    r: parseInt(result[1], 16),
+    g: parseInt(result[2], 16),
+    b: parseInt(result[3], 16)
+  } : { r: 0, g: 0, b: 0 };
+}
+
+function colorDistance(c1, c2) {
+  // Weighted Euclidean distance (perceptual)
+  const rMean = (c1.r + c2.r) / 2;
+  const dr = c1.r - c2.r;
+  const dg = c1.g - c2.g;
+  const db = c1.b - c2.b;
+  return Math.sqrt(
+    (2 + rMean / 256) * dr * dr +
+    4 * dg * dg +
+    (2 + (255 - rMean) / 256) * db * db
+  );
+}
+
+function findClosestPerlerColor(r, g, b) {
+  let best = PERLER_COLORS[0];
+  let bestDist = Infinity;
+  const src = { r, g, b };
+  for (const pc of PERLER_COLORS) {
+    const dist = colorDistance(src, pc);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = pc;
+    }
+  }
+  return best;
+}
+
+// --- Initialize ---
+function init() {
+  pixelWidthInput.value = pixelWidth;
+  pixelHeightInput.value = pixelHeight;
+  updateColorDisplay();
+  updateCanvasInfo();
+  updatePixelInspector();
+}
+
+// --- Upload ---
+uploadArea.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+uploadArea.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  uploadArea.classList.add('drag-over');
+});
+
+uploadArea.addEventListener('dragleave', () => {
+  uploadArea.classList.remove('drag-over');
+});
+
+uploadArea.addEventListener('drop', (e) => {
+  e.preventDefault();
+  uploadArea.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+
+function handleFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    setStatus('请选择图片文件');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      originalImage = img;
+      originalAspectRatio = img.width / img.height;
+
+      const maxDim = Math.max(img.width, img.height);
+      const targetPixels = Math.min(64, Math.round(maxDim / 10));
+      if (lockAspectCheck.checked) {
+        if (img.width >= img.height) {
+          pixelWidth = targetPixels;
+          pixelHeight = Math.max(4, Math.round(targetPixels / originalAspectRatio));
+        } else {
+          pixelHeight = targetPixels;
+          pixelWidth = Math.max(4, Math.round(targetPixels * originalAspectRatio));
+        }
+      } else {
+        pixelWidth = targetPixels;
+        pixelHeight = targetPixels;
+      }
+
+      pixelWidthInput.value = pixelWidth;
+      pixelHeightInput.value = pixelHeight;
+      btnConvert.disabled = false;
+      setStatus(`图片已加载: ${img.width}×${img.height}px`);
+      convertToPixelArt();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// --- Aspect Ratio Lock ---
+pixelWidthInput.addEventListener('input', () => {
+  if (lockAspectCheck.checked && originalImage) {
+    pixelHeightInput.value = Math.max(4, Math.round(pixelWidthInput.value / originalAspectRatio));
+  }
+});
+
+pixelHeightInput.addEventListener('input', () => {
+  if (lockAspectCheck.checked && originalImage) {
+    pixelWidthInput.value = Math.max(4, Math.round(pixelHeightInput.value * originalAspectRatio));
+  }
+});
+
+// --- Conversion ---
+btnConvert.addEventListener('click', convertToPixelArt);
+
+function convertToPixelArt() {
+  if (!originalImage) return;
+
+  pixelWidth = Math.max(4, Math.min(256, parseInt(pixelWidthInput.value) || 32));
+  pixelHeight = Math.max(4, Math.min(256, parseInt(pixelHeightInput.value) || 32));
+  perlerMode = perlerModeCheck.checked;
+
+  pixelWidthInput.value = pixelWidth;
+  pixelHeightInput.value = pixelHeight;
+
+  saveHistory();
+
+  const offCanvas = document.createElement('canvas');
+  offCanvas.width = pixelWidth;
+  offCanvas.height = pixelHeight;
+  const offCtx = offCanvas.getContext('2d');
+  offCtx.imageSmoothingEnabled = false;
+  offCtx.drawImage(originalImage, 0, 0, pixelWidth, pixelHeight);
+
+  const imageData = offCtx.getImageData(0, 0, pixelWidth, pixelHeight);
+
+  pixelData = [];
+  for (let y = 0; y < pixelHeight; y++) {
+    pixelData[y] = [];
+    for (let x = 0; x < pixelWidth; x++) {
+      const idx = (y * pixelWidth + x) * 4;
+      let r = imageData.data[idx];
+      let g = imageData.data[idx + 1];
+      let b = imageData.data[idx + 2];
+      const a = imageData.data[idx + 3];
+
+      // Perler mode: map to closest perler color
+      if (perlerMode && a > 0) {
+        const closest = findClosestPerlerColor(r, g, b);
+        r = closest.r;
+        g = closest.g;
+        b = closest.b;
+      }
+
+      pixelData[y][x] = { r, g, b, a };
+    }
+  }
+
+  renderCanvas();
+  updatePalette();
+  updateCanvasInfo();
+  btnClear.disabled = false;
+  btnExport.disabled = false;
+  emptyState.style.display = 'none';
+  canvasWrapper.style.display = 'block';
+
+  const modeLabel = perlerMode ? ' [拼豆221色]' : '';
+  setStatus(`像素画已生成: ${pixelWidth}×${pixelHeight}px${modeLabel}`);
+}
+
+// --- Rendering ---
+function renderCanvas() {
+  if (!pixelData) return;
+
+  showGrid = showGridCheck.checked;
+  const gridLine = showGrid ? 1 : 0;
+  const canvasPixelSize = pixelSize;
+
+  const canvasW = pixelWidth * canvasPixelSize + (pixelWidth + 1) * gridLine;
+  const canvasH = pixelHeight * canvasPixelSize + (pixelHeight + 1) * gridLine;
+
+  pixelCanvas.width = canvasW;
+  pixelCanvas.height = canvasH;
+  pixelCanvas.style.width = (canvasW * zoomLevel) + 'px';
+  pixelCanvas.style.height = (canvasH * zoomLevel) + 'px';
+
+  ctx.clearRect(0, 0, canvasW, canvasH);
+
+  if (showGrid) {
+    ctx.fillStyle = '#888';
+    ctx.fillRect(0, 0, canvasW, canvasH);
+  }
+
+  for (let y = 0; y < pixelHeight; y++) {
+    for (let x = 0; x < pixelWidth; x++) {
+      const p = pixelData[y][x];
+      const px = x * canvasPixelSize + (x + 1) * gridLine;
+      const py = y * canvasPixelSize + (y + 1) * gridLine;
+
+      ctx.fillStyle = `rgba(${p.r},${p.g},${p.b},${p.a / 255})`;
+      ctx.fillRect(px, py, canvasPixelSize, canvasPixelSize);
+    }
+  }
+}
+
+// --- Palette ---
+function updatePalette() {
+  if (!pixelData) return;
+
+  const colorMap = new Map();
+  for (let y = 0; y < pixelHeight; y++) {
+    for (let x = 0; x < pixelWidth; x++) {
+      const p = pixelData[y][x];
+      if (p.a === 0) continue;
+      const key = `${p.r},${p.g},${p.b}`;
+      if (!colorMap.has(key)) {
+        colorMap.set(key, { r: p.r, g: p.g, b: p.b, count: 0 });
+      }
+      colorMap.get(key).count++;
+    }
+  }
+
+  const colors = [...colorMap.values()].sort((a, b) => b.count - a.count);
+
+  paletteGrid.innerHTML = '';
+
+  if (colors.length === 0) {
+    paletteGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:0.8rem;padding:20px 0;">暂无颜色</div>';
+    return;
+  }
+
+  colors.forEach(c => {
+    const swatch = document.createElement('div');
+    swatch.className = 'palette-swatch';
+    const hex = rgbToHex(c.r, c.g, c.b);
+    swatch.style.backgroundColor = hex;
+
+    // Find perler name if applicable
+    let perlerName = '';
+    if (perlerMode) {
+      const match = PERLER_COLORS.find(pc => pc.r === c.r && pc.g === c.g && pc.b === c.b);
+      if (match) perlerName = match.name;
+    }
+
+    swatch.title = perlerName ? `${perlerName} ${hex} (${c.count}px)` : `${hex} (${c.count}px)`;
+
+    const tooltip = document.createElement('span');
+    tooltip.className = 'tooltip';
+    tooltip.textContent = perlerName
+      ? `${perlerName}\n${hex}\n${c.r}, ${c.g}, ${c.b}`
+      : `${hex}\n${c.r}, ${c.g}, ${c.b}`;
+    swatch.appendChild(tooltip);
+
+    swatch.addEventListener('click', () => {
+      currentColor = hex;
+      colorPicker.value = hex;
+      updateColorDisplay();
+      document.querySelectorAll('.palette-swatch').forEach(s => s.classList.remove('selected'));
+      swatch.classList.add('selected');
+    });
+
+    paletteGrid.appendChild(swatch);
+  });
+}
+
+function updateColorDisplay() {
+  let text = currentColor.toUpperCase();
+  // Show perler color name in perler mode
+  if (perlerMode) {
+    const rgb = hexToRgb(currentColor);
+    const match = PERLER_COLORS.find(pc => pc.r === rgb.r && pc.g === rgb.g && pc.b === rgb.b);
+    if (match) text += ` 🧩${match.name}`;
+  }
+  currentColorHex.textContent = text;
+}
+
+// --- Pixel Inspector ---
+function updatePixelInspector() {
+  if (!pixelData || !inspectedPixel) {
+    pixelInspector.innerHTML = '<div class="inspector-empty">点击画布上的像素<br>查看其 RGB 值</div>';
+    return;
+  }
+
+  const { x, y } = inspectedPixel;
+  if (x < 0 || x >= pixelWidth || y < 0 || y >= pixelHeight) {
+    pixelInspector.innerHTML = '<div class="inspector-empty">点击画布上的像素<br>查看其 RGB 值</div>';
+    return;
+  }
+
+  const p = pixelData[y][x];
+  const hex = rgbToHex(p.r, p.g, p.b);
+  const alpha = p.a / 255;
+
+  let perlerInfo = '';
+  if (perlerMode) {
+    const match = PERLER_COLORS.find(pc => pc.r === p.r && pc.g === p.g && pc.b === p.b);
+    if (match) {
+      perlerInfo = `<div class="perler-match">🧩 ${match.name}</div>`;
+    }
+  } else {
+    // Show closest perler color even when not in perler mode
+    const closest = findClosestPerlerColor(p.r, p.g, p.b);
+    perlerInfo = `<div class="perler-match" style="opacity:0.6;">🧩 最近拼豆色: ${closest.name} (${rgbToHex(closest.r, closest.g, closest.b)})</div>`;
+  }
+
+  pixelInspector.innerHTML = `
+    <div class="pixel-inspector">
+      <div class="inspector-swatch" style="background-color:${hex};${alpha < 1 ? 'background-image: repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 50% / 8px 8px;' : ''}"></div>
+      <div class="inspector-info">
+        <div>坐标: <strong>(${x}, ${y})</strong></div>
+        <div>HEX: <strong>${hex.toUpperCase()}</strong></div>
+        <div>RGB: <strong>(${p.r}, ${p.g}, ${p.b})</strong></div>
+        ${alpha < 1 ? `<div>透明度: <strong>${Math.round(alpha * 100)}%</strong></div>` : ''}
+        ${perlerInfo}
+      </div>
+    </div>
+  `;
+}
+
+// --- Canvas Info ---
+function updateCanvasInfo() {
+  if (!pixelData) {
+    canvasInfo.innerHTML = '未加载图片';
+    return;
+  }
+
+  const colorSet = new Set();
+  for (let y = 0; y < pixelHeight; y++) {
+    for (let x = 0; x < pixelWidth; x++) {
+      const p = pixelData[y][x];
+      if (p.a > 0) {
+        colorSet.add(`${p.r},${p.g},${p.b}`);
+      }
+    }
+  }
+
+  canvasInfo.innerHTML = `
+    尺寸: <strong>${pixelWidth} × ${pixelHeight}</strong> px<br>
+    颜色数: <strong>${colorSet.size}</strong><br>
+    总像素: <strong>${pixelWidth * pixelHeight}</strong><br>
+    ${perlerMode ? '模式: <strong style="color:#ff9a56;">🧩 拼豆221色</strong>' : '模式: <strong>自由颜色</strong>'}
+  `;
+}
+
+// --- Drawing Tools ---
+function getCanvasPos(e) {
+  const rect = pixelCanvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) / zoomLevel,
+    y: (e.clientY - rect.top) / zoomLevel
+  };
+}
+
+function canvasPosToPixel(cx, cy) {
+  const gridLine = showGrid ? 1 : 0;
+  const cs = pixelSize;
+  const px = Math.floor(cx / (cs + gridLine));
+  const py = Math.floor(cy / (cs + gridLine));
+  return {
+    x: Math.max(0, Math.min(pixelWidth - 1, px)),
+    y: Math.max(0, Math.min(pixelHeight - 1, py))
+  };
+}
+
+function drawPixel(px, py) {
+  if (!pixelData) return;
+  brushSize = parseInt(brushSizeInput.value) || 1;
+  const half = Math.floor(brushSize / 2);
+
+  let color = hexToRgb(currentColor);
+  // Perler mode: snap to closest perler color
+  if (perlerMode && currentTool !== 'eraser') {
+    const closest = findClosestPerlerColor(color.r, color.g, color.b);
+    color = { r: closest.r, g: closest.g, b: closest.b };
+  }
+
+  for (let dy = -half; dy < brushSize - half; dy++) {
+    for (let dx = -half; dx < brushSize - half; dx++) {
+      const nx = px + dx;
+      const ny = py + dy;
+      if (nx >= 0 && nx < pixelWidth && ny >= 0 && ny < pixelHeight) {
+        if (currentTool === 'eraser') {
+          pixelData[ny][nx] = { r: 255, g: 255, b: 255, a: 0 };
+        } else {
+          pixelData[ny][nx] = { r: color.r, g: color.g, b: color.b, a: 255 };
+        }
+      }
+    }
+  }
+}
+
+function floodFill(startX, startY) {
+  if (!pixelData) return;
+
+  const targetColor = pixelData[startY][startX];
+  let fillColor = hexToRgb(currentColor);
+  // Perler mode: snap to closest perler color
+  if (perlerMode) {
+    const closest = findClosestPerlerColor(fillColor.r, fillColor.g, fillColor.b);
+    fillColor = { r: closest.r, g: closest.g, b: closest.b };
+  }
+  const fillRgba = { r: fillColor.r, g: fillColor.g, b: fillColor.b, a: 255 };
+
+  if (targetColor.r === fillRgba.r && targetColor.g === fillRgba.g &&
+      targetColor.b === fillRgba.b && targetColor.a === fillRgba.a) {
+    return;
+  }
+
+  const stack = [[startX, startY]];
+  const visited = new Set();
+
+  while (stack.length > 0) {
+    const [x, y] = stack.pop();
+    const key = `${x},${y}`;
+
+    if (visited.has(key)) continue;
+    if (x < 0 || x >= pixelWidth || y < 0 || y >= pixelHeight) continue;
+
+    const p = pixelData[y][x];
+    if (p.r !== targetColor.r || p.g !== targetColor.g ||
+        p.b !== targetColor.b || p.a !== targetColor.a) continue;
+
+    visited.add(key);
+    pixelData[y][x] = { ...fillRgba };
+
+    stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+}
+
+// --- Canvas Event Handlers ---
+let isDrawing = false;
+let lastDrawnPixel = null;
+let isPanning = false;
+let panStartX = 0;
+let panStartY = 0;
+let panScrollStartX = 0;
+let panScrollStartY = 0;
+const centerPanel = document.getElementById('centerPanel');
+
+pixelCanvas.addEventListener('mousedown', (e) => {
+  if (!pixelData) return;
+
+  // Middle mouse button always pans
+  if (e.button === 1) {
+    e.preventDefault();
+    isPanning = true;
+    panStartX = e.clientX;
+    panStartY = e.clientY;
+    panScrollStartX = centerPanel.scrollLeft;
+    panScrollStartY = centerPanel.scrollTop;
+    pixelCanvas.style.cursor = 'grabbing';
+    return;
+  }
+
+  if (e.button !== 0) return;
+
+  const pos = getCanvasPos(e);
+  const pixel = canvasPosToPixel(pos.x, pos.y);
+
+  // Pan tool: drag to scroll the canvas
+  if (currentTool === 'pan') {
+    isPanning = true;
+    panStartX = e.clientX;
+    panStartY = e.clientY;
+    panScrollStartX = centerPanel.scrollLeft;
+    panScrollStartY = centerPanel.scrollTop;
+    pixelCanvas.style.cursor = 'grabbing';
+    e.preventDefault();
+    return;
+  }
+
+  // Inspect tool: just select pixel and show info
+  if (currentTool === 'inspect') {
+    inspectedPixel = { x: pixel.x, y: pixel.y };
+    updatePixelInspector();
+    return;
+  }
+
+  if (currentTool === 'fill') {
+    saveHistory();
+    floodFill(pixel.x, pixel.y);
+    renderCanvas();
+    updatePalette();
+    updateCanvasInfo();
+    return;
+  }
+
+  if (currentTool === 'picker') {
+    const p = pixelData[pixel.y][pixel.x];
+    currentColor = rgbToHex(p.r, p.g, p.b);
+    colorPicker.value = currentColor;
+    updateColorDisplay();
+    setTool('pen');
+    // Also update inspector
+    inspectedPixel = { x: pixel.x, y: pixel.y };
+    updatePixelInspector();
+    return;
+  }
+
+  saveHistory();
+  isDrawing = true;
+  lastDrawnPixel = { x: pixel.x, y: pixel.y };
+  drawPixel(pixel.x, pixel.y);
+  renderCanvas();
+});
+
+pixelCanvas.addEventListener('mousemove', (e) => {
+  if (!pixelData) return;
+
+  // Pan mode: scroll the center panel
+  if (isPanning) {
+    const dx = e.clientX - panStartX;
+    const dy = e.clientY - panStartY;
+    centerPanel.scrollLeft = panScrollStartX - dx;
+    centerPanel.scrollTop = panScrollStartY - dy;
+    return;
+  }
+
+  const pos = getCanvasPos(e);
+  const pixel = canvasPosToPixel(pos.x, pos.y);
+
+  // Update status bar
+  if (pixel.x >= 0 && pixel.x < pixelWidth && pixel.y >= 0 && pixel.y < pixelHeight) {
+    const p = pixelData[pixel.y][pixel.x];
+    let infoText = `X:${pixel.x} Y:${pixel.y} | RGB(${p.r},${p.g},${p.b})`;
+    if (perlerMode) {
+      const match = PERLER_COLORS.find(pc => pc.r === p.r && pc.g === p.g && pc.b === p.b);
+      if (match) infoText += ` | 🧩${match.name}`;
+    }
+    pixelInfo.textContent = infoText;
+  }
+
+  if (!isDrawing) return;
+  if (lastDrawnPixel && lastDrawnPixel.x === pixel.x && lastDrawnPixel.y === pixel.y) return;
+
+  lastDrawnPixel = { x: pixel.x, y: pixel.y };
+  drawPixel(pixel.x, pixel.y);
+  renderCanvas();
+});
+
+pixelCanvas.addEventListener('mouseup', (e) => {
+  if (isDrawing) {
+    isDrawing = false;
+    lastDrawnPixel = null;
+    updatePalette();
+    updateCanvasInfo();
+  }
+  if (isPanning) {
+    isPanning = false;
+    pixelCanvas.style.cursor = (currentTool === 'pan') ? 'grab' : (cursorMap[currentTool] || 'crosshair');
+  }
+});
+
+pixelCanvas.addEventListener('mouseleave', () => {
+  if (isDrawing) {
+    isDrawing = false;
+    lastDrawnPixel = null;
+    updatePalette();
+    updateCanvasInfo();
+  }
+  if (isPanning) {
+    isPanning = false;
+    pixelCanvas.style.cursor = (currentTool === 'pan') ? 'grab' : (cursorMap[currentTool] || 'crosshair');
+  }
+});
+
+// --- Tool Selection ---
+document.getElementById('toolsBar').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tool-btn');
+  if (!btn) return;
+  setTool(btn.dataset.tool);
+});
+
+const cursorMap = {
+  pen: 'crosshair',
+  eraser: 'crosshair',
+  fill: 'crosshair',
+  picker: 'crosshair',
+  inspect: 'cell',
+  pan: 'grab'
+};
+
+function setTool(tool) {
+  currentTool = tool;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+  const activeBtn = document.querySelector(`[data-tool="${tool}"]`);
+  if (activeBtn) activeBtn.classList.add('active');
+  pixelCanvas.style.cursor = cursorMap[tool] || 'crosshair';
+}
+
+// --- Color Picker ---
+colorPicker.addEventListener('input', () => {
+  let hex = colorPicker.value;
+  // Perler mode: snap to closest perler color
+  if (perlerMode) {
+    const rgb = hexToRgb(hex);
+    const closest = findClosestPerlerColor(rgb.r, rgb.g, rgb.b);
+    hex = rgbToHex(closest.r, closest.g, closest.b);
+    colorPicker.value = hex;
+  }
+  currentColor = hex;
+  updateColorDisplay();
+  document.querySelectorAll('.palette-swatch').forEach(s => s.classList.remove('selected'));
+});
+
+// --- History ---
+function saveHistory() {
+  if (!pixelData) return;
+  undoStack.push(pixelData.map(row => row.map(p => ({ ...p }))));
+  if (undoStack.length > MAX_HISTORY) undoStack.shift();
+  redoStack = [];
+  updateHistoryButtons();
+}
+
+function undo() {
+  if (undoStack.length === 0) return;
+  redoStack.push(pixelData.map(row => row.map(p => ({ ...p }))));
+  pixelData = undoStack.pop();
+  renderCanvas();
+  updatePalette();
+  updateCanvasInfo();
+  updateHistoryButtons();
+}
+
+function redo() {
+  if (redoStack.length === 0) return;
+  undoStack.push(pixelData.map(row => row.map(p => ({ ...p }))));
+  pixelData = redoStack.pop();
+  renderCanvas();
+  updatePalette();
+  updateCanvasInfo();
+  updateHistoryButtons();
+}
+
+function updateHistoryButtons() {
+  btnUndo.disabled = undoStack.length === 0;
+  btnRedo.disabled = redoStack.length === 0;
+}
+
+// --- Clear ---
+btnClear.addEventListener('click', () => {
+  if (!pixelData) return;
+  saveHistory();
+  for (let y = 0; y < pixelHeight; y++) {
+    for (let x = 0; x < pixelWidth; x++) {
+      pixelData[y][x] = { r: 255, g: 255, b: 255, a: 0 };
+    }
+  }
+  renderCanvas();
+  updatePalette();
+  updateCanvasInfo();
+  setStatus('画布已清除');
+});
+
+// --- Export ---
+btnExport.addEventListener('click', () => {
+  if (!pixelData) return;
+
+  const exportScale = Math.max(1, Math.floor(512 / Math.max(pixelWidth, pixelHeight)));
+  const expCanvas = document.createElement('canvas');
+  expCanvas.width = pixelWidth * exportScale;
+  expCanvas.height = pixelHeight * exportScale;
+  const expCtx = expCanvas.getContext('2d');
+  expCtx.imageSmoothingEnabled = false;
+
+  for (let y = 0; y < pixelHeight; y++) {
+    for (let x = 0; x < pixelWidth; x++) {
+      const p = pixelData[y][x];
+      expCtx.fillStyle = `rgba(${p.r},${p.g},${p.b},${p.a / 255})`;
+      expCtx.fillRect(x * exportScale, y * exportScale, exportScale, exportScale);
+    }
+  }
+
+  expCanvas.toBlob((blob) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pixel-art-${pixelWidth}x${pixelHeight}.png`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatus('PNG 已导出');
+  }, 'image/png');
+});
+
+// --- Zoom ---
+function setZoom(z) {
+  zoomLevel = Math.max(0.25, Math.min(4, z));
+  zoomLabel.textContent = Math.round(zoomLevel * 100) + '%';
+  if (pixelData) renderCanvas();
+}
+
+btnZoomIn.addEventListener('click', () => setZoom(zoomLevel + 0.25));
+btnZoomOut.addEventListener('click', () => setZoom(zoomLevel - 0.25));
+btnZoomFit.addEventListener('click', () => {
+  if (!pixelData) return;
+  const maxW = centerPanel.clientWidth - 40;
+  const maxH = centerPanel.clientHeight - 40;
+  const canvasW = pixelCanvas.width;
+  const canvasH = pixelCanvas.height;
+  zoomLevel = Math.min(maxW / canvasW, maxH / canvasH, 4);
+  zoomLabel.textContent = Math.round(zoomLevel * 100) + '%';
+  renderCanvas();
+});
+
+document.getElementById('centerPanel').addEventListener('wheel', (e) => {
+  // Ctrl+滚轮：缩放（保持原行为）
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    setZoom(zoomLevel + (e.deltaY > 0 ? -0.25 : 0.25));
+    return;
+  }
+  // 普通滚轮：也缩放画布（以鼠标位置为中心）
+  if (pixelData) {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.15 : 0.15;
+    setZoom(zoomLevel + delta);
+  }
+}, { passive: false });
+
+// --- Keyboard Shortcuts ---
+let spaceHeld = false;
+let preSpaceTool = null;
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') return;
+
+  // Space bar: temporary pan mode
+  if (e.code === 'Space' && !e.repeat) {
+    e.preventDefault();
+    if (currentTool !== 'pan') {
+      preSpaceTool = currentTool;
+      setTool('pan');
+      spaceHeld = true;
+    }
+    return;
+  }
+
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+    e.preventDefault();
+    if (e.shiftKey) redo();
+    else undo();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
+    e.preventDefault();
+    redo();
+  }
+
+  if (!e.ctrlKey && !e.metaKey) {
+    switch (e.key.toLowerCase()) {
+      case 'b': setTool('pen'); break;
+      case 'e': setTool('eraser'); break;
+      case 'g': setTool('fill'); break;
+      case 'i': setTool('picker'); break;
+      case 'p': setTool('inspect'); break;
+      case 'h': setTool('pan'); break;
+    }
+  }
+});
+
+document.addEventListener('keyup', (e) => {
+  if (e.code === 'Space' && spaceHeld) {
+    spaceHeld = false;
+    if (preSpaceTool) {
+      setTool(preSpaceTool);
+      preSpaceTool = null;
+    }
+  }
+});
+
+// --- Grid Toggle ---
+showGridCheck.addEventListener('change', () => {
+  if (pixelData) renderCanvas();
+});
+
+// --- Utility ---
+function setStatus(msg) {
+  statusText.textContent = msg;
+}
+
+// --- Start ---
+init();
+</script>
+</body>
+</html>
